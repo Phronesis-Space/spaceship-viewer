@@ -1,0 +1,20 @@
+{
+  "file": "Spaceship_v3_texH2_web.glb",
+  "bytes": 6761404,
+  "sha256": "e9f4f567f8ac264c0a674f63c474f7efa050ab845199de20a0e3d9831cd96c2c",
+  "encoding": "base64",
+  "parts": [
+    "model/p00.b64",
+    "model/p01.b64",
+    "model/p02.b64",
+    "model/p03.b64",
+    "model/p04.b64",
+    "model/p05.b64",
+    "model/p06.b64",
+    "model/p07.b64",
+    "model/p08.b64",
+    "model/p09.b64",
+    "model/p10.b64",
+    "model/p11.b64"
+  ]
+}
