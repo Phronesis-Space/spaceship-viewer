@@ -62,6 +62,38 @@
       pointer-events: none;
     }
     model-viewer.loaded + .progress, model-viewer.loaded ~ #status { display: none; }
+
+    #wire-btn {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top));
+      right: calc(12px + env(safe-area-inset-right));
+      z-index: 10;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid rgba(230,232,238,0.28);
+      background: rgba(20,23,29,0.78);
+      color: #e6e8ee;
+      font: 15px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      letter-spacing: 0.01em;
+      padding: 10px 16px;
+      min-height: 44px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #wire-btn[aria-pressed="true"] {
+      background: rgba(207,211,220,0.94);
+      color: #14171d;
+      border-color: transparent;
+    }
+    #wire-btn:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -81,7 +113,8 @@
   ></model-viewer>
   <div class="progress" id="progress"><span></span></div>
   <div id="status">Loading ship…</div>
-  <div class="hint">Drag to rotate · Pinch to zoom · Two-finger pan</div>
+  <button type="button" id="wire-btn" aria-pressed="false" disabled>Wireframe</button>
+  <div class="hint">Drag to rotate · Pinch to zoom · Two-finger pan · Wireframe toggle</div>
   <script>
     (function () {
       const mv = document.getElementById('ship');
@@ -119,6 +152,91 @@
       loadModel().catch((err) => {
         console.error(err);
         status.textContent = 'Could not load the ship. Try refreshing.';
+      });
+    })();
+  </script>
+  <script>
+
+    (function () {
+      const mv = document.getElementById('ship');
+      const btn = document.getElementById('wire-btn');
+      if (!mv || !btn) return;
+      let wireOn = false;
+
+      function getScene(root) {
+        const seen = new Set();
+        const queue = [root];
+        for (let i = 0; i < queue.length && i < 500; i++) {
+          const obj = queue[i];
+          if (!obj || typeof obj !== 'object') continue;
+          if (obj.isScene && typeof obj.traverse === 'function') return obj;
+          const push = (v) => {
+            if (!v || typeof v !== 'object' || seen.has(v)) return;
+            seen.add(v);
+            queue.push(v);
+          };
+          try {
+            for (const s of Object.getOwnPropertySymbols(obj)) push(obj[s]);
+          } catch (e) {}
+          if (i === 0 || obj === root) {
+            for (const k of ['scene', '_scene', 'modelScene', 'context', 'effectComposer']) {
+              try { if (k in obj) push(obj[k]); } catch (e) {}
+            }
+          }
+        }
+        return null;
+      }
+
+      function collectMaterials(scene) {
+        const mats = [];
+        scene.traverse((child) => {
+          if (!child.isMesh || !child.material) return;
+          const list = Array.isArray(child.material) ? child.material : [child.material];
+          for (const m of list) {
+            if (m && typeof m === 'object' && 'wireframe' in m) mats.push(m);
+          }
+        });
+        return mats;
+      }
+
+      function redraw(scene) {
+        if (scene) {
+          if (typeof scene.queueRender === 'function') scene.queueRender();
+          else if ('isDirty' in scene) scene.isDirty = true;
+        }
+        try {
+          const orb = mv.getCameraOrbit && mv.getCameraOrbit();
+          if (orb && mv.cameraOrbit !== undefined) mv.cameraOrbit = orb.toString();
+        } catch (e) {}
+      }
+
+      function applyWire(on) {
+        const scene = getScene(mv);
+        if (!scene) return false;
+        const mats = collectMaterials(scene);
+        if (!mats.length) return false;
+        for (const m of mats) {
+          m.wireframe = on;
+          if ('needsUpdate' in m) m.needsUpdate = true;
+        }
+        redraw(scene);
+        return true;
+      }
+
+      function enable() { btn.disabled = false; }
+      mv.addEventListener('load', enable);
+      if (mv.loaded) enable();
+
+      btn.addEventListener('click', () => {
+        const next = !wireOn;
+        if (!applyWire(next)) {
+          btn.textContent = 'Wireframe unavailable';
+          btn.disabled = true;
+          return;
+        }
+        wireOn = next;
+        btn.setAttribute('aria-pressed', String(next));
+        btn.textContent = next ? 'Shaded' : 'Wireframe';
       });
     })();
   </script>
